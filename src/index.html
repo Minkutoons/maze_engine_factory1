@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Maze Web — Power-Up Engine Test (S5)</title>
+  <style>
+    :root{
+      --bgA:#0f2533;
+      --bgB:#061018;
+      --text:#e9ecff;
+      --muted:#aeb6ff;
+      --danger:#ff6b6b;
+      --ok:#2ee59d;
+      --wall:#ffffff;
+      --wall2:#d6dcff;
+      --ball:#ffcc66;
+      --probe:#7affff;
+      --path:#ffd46a;
+    }
+    *{box-sizing:border-box}
+    html{height:100%;}
+    body{
+      margin:0;
+      padding:0;
+      height:100%;
+      background: radial-gradient(1100px 780px at 50% 18%, rgba(122,255,255,0.18) 0%, var(--bgA) 52%, var(--bgB) 100%);
+      color:var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+      overflow:hidden;
+    }
+    #wrap{display:flex; height:100vh; width:100vw;}
+    #ui{width: 480px; max-width: 96vw; padding: 14px 14px 18px; background: linear-gradient(180deg, rgba(255,255,255,0.055), rgba(255,255,255,0.02)); border-right: 1px solid rgba(255,255,255,0.10); backdrop-filter: blur(10px); overflow:auto;}
+    #stage{flex:1; position:relative; min-width:0;}
+    #stage.is-busy{filter:saturate(0.9);}
+    canvas{display:block;}
+    h1{font-size:16px;margin:0 0 10px 0;letter-spacing:.3px;font-weight:950}
+    .sub{font-size:12px;color:rgba(233,236,255,0.70);margin-top:-6px;margin-bottom:10px}
+    .card{background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.09); border-radius: 14px; padding: 12px; margin-bottom: 10px;}
+    .row{display:flex; align-items:center; justify-content:space-between; gap:10px;}
+    label{font-size:12px; color:var(--muted);}
+    input[type="range"]{width: 270px;}
+    select{width: 270px; padding:8px 10px; border-radius:12px; border:1px solid rgba(255,255,255,0.16); background: rgba(0,0,0,0.26); color: var(--text); outline:none;}
+    .val{font-variant-numeric: tabular-nums; font-size:12px; color:var(--text);}
+    .btnrow{display:flex; gap:10px; margin-top:10px;}
+    button{flex:1; padding:10px 10px; border-radius:12px; border:1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.07); color: var(--text); cursor:pointer; font-weight:950; transition: background .12s ease, transform .12s ease, opacity .12s ease;}
+    button:hover{background: rgba(255,255,255,0.11);}
+    button.disabled, button:disabled{opacity:0.5; cursor:not-allowed;}
+    button.active{transform:translateY(1px); background: rgba(122,255,255,0.2);}
+    .pill{display:inline-flex; align-items:center; gap:8px; padding:8px 10px; border-radius: 999px; border:1px solid rgba(255,255,255,0.11); background: rgba(0,0,0,0.22); font-size:12px; color:var(--muted); white-space:nowrap;}
+    .dot{width:8px;height:8px;border-radius:99px;background:var(--ok);} .dot.bad{background:var(--danger);}
+    .hint{font-size:12px;color:rgba(233,236,255,0.75);line-height:1.35;margin-top:8px;}
+    .tiny{font-size:11px;color:rgba(233,236,255,0.65)}
+    .kbd{font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace; background: rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.12); padding:2px 6px; border-radius:8px; color: var(--text);}
+    #overlay{position:absolute; inset:0; pointer-events:none; z-index:3;}
+    #tiltPad{position:absolute; right:14px; bottom:14px; width:140px; height:140px; border-radius:20px; border:1px solid rgba(255,255,255,0.14); background: rgba(0,0,0,0.22); backdrop-filter: blur(8px); display:flex; align-items:center; justify-content:center; pointer-events:auto; user-select:none;}
+    #knob{width:52px;height:52px;border-radius:18px; border:1px solid rgba(255,255,255,0.22); background: rgba(255,255,255,0.10); box-shadow: 0 10px 22px rgba(0,0,0,0.35); transform: translate(0,0);}
+    .toggle{display:flex; align-items:center; gap:10px; margin-top:6px; font-size:12px; color:var(--muted);} .hide{display:none !important;}
+    .badge{display:inline-flex; align-items:center; gap:8px; padding:6px 10px; border-radius:999px; border:1px solid rgba(122,255,255,0.45); background: rgba(122,255,255,0.12); color: rgba(233,236,255,0.85); font-size:12px; font-weight:900; margin-bottom:10px;}
+    #statusBar{margin:0 0 10px 0; padding:8px 10px; border-radius:10px; border:1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.07); font-size:12px; font-weight:700; color: rgba(233,236,255,0.92);}
+    #statusBar[data-kind="progress"]{border-color: rgba(122,255,255,0.55);} #statusBar[data-kind="ok"]{border-color: rgba(46,229,157,0.55);} #statusBar[data-kind="warn"]{border-color: rgba(255,212,106,0.55);} #statusBar[data-kind="error"]{border-color: rgba(255,107,107,0.55);}
+    #traceLayer{position:absolute; inset:0; width:100%; height:100%; display:block; pointer-events:auto; touch-action:none; z-index:2;}
+    .warn{border:1px solid rgba(255,107,107,0.35); background: rgba(255,107,107,0.08); padding:8px 10px; border-radius:12px; font-size:12px; color: rgba(233,236,255,0.85); margin-top:10px; display:none;}
+    body.is-touch button{min-height:44px; padding:12px 10px;} body.is-touch input[type="range"]{height:36px;}
+    @media (max-width: 980px){#wrap{flex-direction:column;} #ui{width:100%; max-width:none; height:52vh; border-right:none; border-bottom:1px solid rgba(255,255,255,0.10);} #stage{height:48vh;} .btnrow{gap:8px;} button{min-height:42px;} #tiltPad{width:120px;height:120px;} #knob{width:46px;height:46px;}}
+  </style>
+</head>
+<body>
+<div id="wrap">
+  <div id="ui">
+    <div class="badge">Maze Web — Power-Up Engine Test (S5)</div>
+    <h1>Ring Maze LAB</h1>
+    <div class="sub">Guided probe + trace + modular power-ups (visual effects, timed expiry).</div>
+    <div id="statusBar" data-kind="info">Ready</div>
+
+    <div class="card">
+      <div class="row"><label>Shape</label><select id="shape"><option value="square">Square</option><option value="rect">Rectangle</option><option value="circle" selected>Circle</option><option value="tri">Triangle</option><option value="hex">Hexagon</option><option value="pent">Pentagon</option></select></div>
+      <div id="rectControls" style="margin-top:10px;"><div class="row"><label>Rectangle ratio (W/H)</label><div class="val" id="ratioVal">1.60</div></div><input id="ratio" type="range" min="1.0" max="2.4" step="0.05" value="1.60" /></div>
+      <div class="row" style="margin-top:10px;"><label>Rings (Level) — incl centre ring</label><div class="val" id="lvlVal">12</div></div><input id="lvl" type="range" min="1" max="40" step="1" value="12"/>
+      <div class="row" style="margin-top:10px;"><label>Ball diameter (px)</label><div class="val" id="ballVal">18</div></div><input id="ball" type="range" min="10" max="36" step="1" value="18"/>
+      <div class="row" style="margin-top:10px;"><label>Wall thickness (px)</label><div class="val" id="wallVal">8</div></div><input id="wall" type="range" min="2" max="20" step="1" value="8"/>
+      <div class="row" style="margin-top:10px;"><label>Chamfer (px)</label><div class="val" id="chamVal">18</div></div><input id="cham" type="range" min="0" max="60" step="1" value="18"/>
+      <div class="row" style="margin-top:10px;"><label>Cutout size (%)</label><div class="val" id="cutVal">20%</div></div><input id="cut" type="range" min="10" max="45" step="1" value="20"/>
+      <div class="row" style="margin-top:10px;"><label>Max tilt (play only)</label><div class="val" id="tiltVal">0.85</div></div><input id="tilt" type="range" min="0.2" max="1.6" step="0.05" value="0.85"/>
+      <div class="toggle"><input id="showPad" type="checkbox" checked /><span>Show tilt pad</span></div>
+      <div class="warn" id="ruleWarn"></div>
+    </div>
+
+    <div class="card">
+      <div class="row"><label style="font-weight:900;color:rgba(233,236,255,0.85)">Cutout strategy</label></div>
+      <div class="row" style="margin-top:8px;"><label>Level seed</label><div class="val" id="seedVal">1234</div></div><input id="seed" type="range" min="0" max="9999" step="1" value="1234"/>
+      <div class="row" style="margin-top:10px;"><label>Variety</label><div class="val" id="varVal">55</div></div><input id="variety" type="range" min="0" max="100" step="1" value="55"/>
+      <div class="row" style="margin-top:10px;"><label>Tunnel prevention</label><div class="val" id="tunVal">70</div></div><input id="tunnel" type="range" min="0" max="100" step="1" value="70"/>
+      <div class="row" style="margin-top:10px;"><label>Travel amount</label><div class="val" id="travVal">65</div></div><input id="travel" type="range" min="0" max="100" step="1" value="65"/>
+      <div class="row" style="margin-top:10px;"><label>Difficulty (1–10)</label><div class="val" id="diffVal">6</div></div><input id="difficulty" type="range" min="1" max="10" step="1" value="6"/>
+      <div class="tiny" style="margin-top:10px;">Outer boundary = 0 cutouts • Intermediate rings = 2 cutouts • Centre ring = 1 cutout</div>
+    </div>
+
+    <div class="card">
+      <div class="row"><label style="font-weight:900;color:rgba(233,236,255,0.85)">Guided probe + Trace</label></div>
+      <div class="row" style="margin-top:8px;"><label>Path builder</label><select id="pathMode"><option value="ring" selected>Ring-by-Ring</option><option value="grid">Grid BFS (fallback)</option></select></div>
+      <div class="row" style="margin-top:10px;"><label>Direction</label><select id="dir"><option value="cw">CC (clockwise)</option><option value="ccw">CCW (anti-clockwise)</option></select></div>
+      <div class="row" style="margin-top:10px;"><label>Probe size (× ball)</label><div class="val" id="probeSizeVal">1.50</div></div><input id="probeSize" type="range" min="1.0" max="2.0" step="0.05" value="1.50"/>
+      <div class="row" style="margin-top:10px;"><label>Follow speed</label><div class="val" id="followVal">220</div></div><input id="followSpeed" type="range" min="80" max="520" step="10" value="220"/>
+      <div class="toggle"><input id="showPath" type="checkbox" checked /><span>Show path overlay</span></div>
+      <div class="row" style="margin-top:10px;"><label>Trace mode</label><select id="traceMode"><option value="off" selected>Off</option><option value="solution">Solution</option><option value="predictive">Predictive</option></select></div>
+      <div class="btnrow"><button id="buildPath">Build Path</button><button id="runProbe">Run Probe</button><button id="stopProbe">Stop</button></div>
+      <div class="hint" id="probeResult">Path: <b>—</b><br>Result: <b>—</b> • Time: <b>—</b> • Wall hits: <b>—</b></div>
+    </div>
+
+    <div class="card">
+      <div class="row"><label style="font-weight:900;color:rgba(233,236,255,0.85)">Power-Up Engine (S5)</label></div>
+      <div class="row" style="margin-top:8px;"><label>Power type</label><select id="powerType"><option value="fireball">Fireball</option><option value="superball">Superball</option><option value="rocket">Rocket</option></select></div>
+      <div class="btnrow"><button id="spawnPower">Spawn Power</button></div>
+      <div class="tiny" style="margin-top:8px;">Auto-spawn: 1 power per outer ring from trace corridor (seed deterministic).</div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="flex-wrap:wrap;"><div class="pill"><span class="dot" id="ruleDot"></span><span id="ruleText">Gap rule OK</span></div><div class="pill"><span>Used rings:</span><b id="usedRings">—</b></div><div class="pill"><span>Build:</span><b>S5</b></div></div>
+      <div class="hint" id="details"></div>
+      <div class="btnrow"><button id="rebuild">Rebuild</button><button id="resetBall">Reset Ball</button></div>
+      <div class="tiny" style="margin-top:10px;">Play controls: <span class="kbd">←</span><span class="kbd">→</span><span class="kbd">↑</span><span class="kbd">↓</span> or <span class="kbd">W</span><span class="kbd">A</span><span class="kbd">S</span><span class="kbd">D</span></div>
+    </div>
+  </div>
+
+  <div id="stage">
+    <canvas id="traceLayer"></canvas>
+    <div id="overlay"><div id="tiltPad" title="Drag to tilt"><div id="knob"></div></div></div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/matter-js@0.20.0/build/matter.min.js"></script>
+<script src="maze.bus.js"></script>
+<script src="maze.store.js"></script>
+<script src="maze.power.js"></script>
+<script src="maze.engine.js"></script>
+<script src="maze.controller.js"></script>
+</body>
+</html>
